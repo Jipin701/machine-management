@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>機台管理</title>
+<!-- SheetJS:Excel 匯入/匯出/範本下載(需連線網路載入) -->
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#2f3338; --card:#3a3f45; --card2:#333941; --in-bg:#fcfcfd; --in-tx:#1d2126;
+    --line:#4a5057; --line2:#454b52; --hint:#c6ccd3; --hint2:#9aa2ab;
+    --accent:#4a8fd4; --accent-dk:#3d7cc2; --purple:#6c4ed6;
+    --red:#e06a6a; --amber:#d9a441; --green:#7bbf7b;
+    --r-lg:14px; --r-md:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{
+    background:var(--bg);color:#eef1f4;min-height:100dvh;
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:14px;
+  }
+  .app{display:flex;flex-direction:column;gap:12px;min-height:100dvh;padding:14px 16px 18px;max-width:1760px;margin:0 auto}
+
+  /* ---------------- 頁首 ---------------- */
+  .top{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  .top h1{font-size:21px;font-weight:700;letter-spacing:2px;line-height:38px}
+  .actions{margin-left:auto;display:flex;gap:9px;flex-wrap:wrap}
+
+  /* ---------------- 按鈕 ---------------- */
+  .btn{
+    background:#454b52;color:#eef1f4;border:1px solid var(--line);border-radius:var(--r-md);
+    padding:8px 14px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;
+  }
+  .btn:hover{background:#4d545c}
+  .btn.primary{background:var(--accent);border-color:transparent}
+  .btn.primary:hover{background:var(--accent-dk)}
+  .btn.small{padding:5px 11px;font-size:12.5px}
+  .btn.ghost{background:transparent;color:var(--hint)}
+  .btn.ghost:hover{background:#3a3f45}
+  .btn.danger{background:transparent;color:#ff9c9c;border-color:#7a4a4a}
+  .btn.danger:hover{background:#4a3a3a}
+
+  /* ---------------- 授權統計 ---------------- */
+  .stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+  .stat{background:var(--card);border-radius:12px;padding:10px 13px 11px;min-width:0}
+  .s-name{font-size:12px;color:var(--hint);line-height:1.5}
+  .s-num{font-size:21px;font-weight:700;margin:3px 0 6px}
+  .s-num small{font-size:12px;color:var(--hint2);font-weight:400}
+  .s-bar{height:6px;background:#2b2f34;border-radius:99px;overflow:hidden}
+  .s-bar i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+  .stat.warn .s-bar i{background:var(--amber)}
+  .stat.full .s-bar i{background:var(--red)}
+  .stat.full .s-num{color:#ff9c9c}
+  .s-sub{font-size:11px;color:var(--hint2);margin-top:6px}
+  .stat.full .s-sub{color:#ff9c9c;font-weight:600}
+
+  /* ---------------- 工具列 ---------------- */
+  .toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .filters{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+  .search{
+    background:#33373c;color:#eef1f4;border:1px solid var(--line);border-radius:var(--r-md);
+    padding:7px 11px;font:inherit;font-size:13px;width:240px;
+  }
+  .search::placeholder{color:#8d949c}
+  .search:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .dsel{
+    background:#33373c;color:#eef1f4;border:1px solid var(--line);border-radius:var(--r-md);
+    padding:6px 8px;font:inherit;font-size:12.5px;font-weight:600;max-width:150px;
+  }
+  #fField{max-width:235px}
+  .toolbar-right{margin-left:auto;display:flex;align-items:center;gap:9px;position:relative}
+  .hint{font-size:12px;color:var(--hint2);white-space:nowrap}
+
+  /* ---------------- 欄位設定彈窗 ---------------- */
+  .colpop{
+    position:absolute;right:0;top:calc(100% + 8px);z-index:40;width:290px;
+    background:#343940;border:1px solid var(--line);border-radius:12px;padding:9px;
+    box-shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+  .colpop .cp-head{font-size:12px;color:var(--hint2);padding:2px 6px 8px}
+  .colrow{
+    display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:grab;
+    font-size:13px;user-select:none;
+  }
+  .colrow:hover{background:#3e454d}
+  .colrow.dragging{opacity:.4}
+  .colrow.ins-top{box-shadow:inset 0 2px 0 var(--accent)}
+  .colrow.ins-bot{box-shadow:inset 0 -2px 0 var(--accent)}
+  .colrow .dh{color:var(--hint2);font-size:13px}
+  .colrow input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent);cursor:pointer}
+  .colrow .cl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .colpop .cp-foot{border-top:1px solid var(--line);margin-top:7px;padding-top:9px;display:flex;justify-content:flex-end}
+
+  /* ---------------- 表格 ---------------- */
+  .table-wrap{background:var(--card);border-radius:var(--r-lg);overflow:auto;max-height:64dvh}
+  table{width:100%;min-width:1150px;border-collapse:separate;border-spacing:0}
+  thead th{
+    position:sticky;top:0;z-index:2;background:var(--card2);
+    text-align:left;font-size:12.5px;font-weight:700;color:var(--hint);letter-spacing:.5px;
+    padding:11px 12px;white-space:nowrap;user-select:none;border-bottom:1px solid var(--line);
+  }
+  thead th[data-col]{cursor:grab}
+  thead th .dh{opacity:.45;margin-right:5px;font-size:13px}
+  thead th .sind{color:var(--accent);margin-left:4px;font-size:10px}
+  thead th.dragging{opacity:.4}
+  thead th.ins-left{box-shadow:inset 3px 0 0 var(--accent)}
+  thead th.ins-right{box-shadow:inset -3px 0 0 var(--accent)}
+  thead th .cl{cursor:pointer}
+  thead th .cl:hover{color:#eef1f4}
+  tbody td{padding:9px 12px;border-bottom:1px solid var(--line2);font-size:13.5px;vertical-align:middle}
+  tbody tr:hover td{background:rgba(255,255,255,.028)}
+  tbody tr:last-child td{border-bottom:0}
+  .c-no{font-weight:700;white-space:nowrap}
+  .tag{display:inline-block;background:#3e4855;border-radius:6px;padding:2px 9px;font-size:12.5px;white-space:nowrap}
+  .tag-multi{background:var(--purple);color:#efeaff}
+  .muted{color:#7d848c}
+  .spd{font-size:12.5px;line-height:1.6;color:#dfe5eb;white-space:nowrap}
+  .op-td{text-align:right;white-space:nowrap}
+  .op-td .btn{margin-left:7px}
+  .nodata{text-align:center;color:var(--hint2);padding:44px 0!important;font-size:13.5px}
+
+  /* ---------------- 開關 ---------------- */
+  .switch{position:relative;display:inline-block;width:38px;height:20px;vertical-align:middle}
+  .switch input{display:none}
+  .knob{
+    position:absolute;inset:0;background:#5a6169;border-radius:999px;transition:.2s;cursor:pointer;
+  }
+  .knob::after{
+    content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;
+    background:#fff;transition:.2s;
+  }
+  .switch input:checked + .knob{background:var(--accent)}
+  .switch input:checked + .knob::after{transform:translateX(18px)}
+  .stxt{font-size:12px;color:var(--hint2);margin-left:8px;vertical-align:middle}
+  .stxt.on{color:#eef1f4}
+  .modcell{white-space:nowrap}
+
+  /* ---------------- 分頁 ---------------- */
+  .pager{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .pager-left{font-size:12.5px;color:var(--hint);display:flex;align-items:center;gap:7px}
+  .pgbtn{
+    min-width:31px;padding:6px 8px;border-radius:8px;background:transparent;color:#eef1f4;
+    border:1px solid var(--line);font:inherit;font-size:12.5px;cursor:pointer;
+  }
+  .pgbtn:hover:not(:disabled){background:#454b52}
+  .pgbtn.cur{background:var(--accent);border-color:transparent;font-weight:700}
+  .pgbtn:disabled{opacity:.35;cursor:default}
+  .pell{color:var(--hint2);padding:0 2px}
+  .pager-jump{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--hint)}
+  .jump-in{
+    width:60px;background:#33373c;color:#eef1f4;border:1px solid var(--line);border-radius:8px;
+    padding:6px 8px;font:inherit;font-size:12.5px;text-align:center;
+  }
+
+  /* ---------------- Modal ---------------- */
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .mask[hidden]{display:none}
+  .modal{background:#3a3f45;border-radius:16px;width:min(690px,94vw);max-height:92dvh;overflow:auto;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  .modal.wide{width:min(780px,94vw)}
+  .modal>header{display:flex;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .modal>header h3{font-size:16px;font-weight:700;letter-spacing:1px}
+  .modal .x{margin-left:auto;background:none;border:0;color:var(--hint2);font-size:16px;cursor:pointer;padding:4px 6px}
+  .modal .x:hover{color:#fff}
+  .mbody{padding:16px 18px;display:grid;gap:13px}
+  .modal>footer{padding:13px 18px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:10px}
+
+  .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .fl{display:grid;gap:5px;font-size:12.5px;color:var(--hint)}
+  .tin{
+    background:var(--in-bg);color:var(--in-tx);border:0;border-radius:var(--r-md);
+    padding:8px 10px;font:inherit;font-size:14px;font-weight:600;width:100%;
+  }
+  .tin::placeholder{color:#9fa5ab;font-weight:400}
+  .tin:focus{outline:2.5px solid #8ab4f8;outline-offset:1px}
+  select.tin{appearance:auto}
+  .unit-row{display:flex;align-items:center;gap:16px;font-size:13px}
+  .unit-row .ut{font-size:12.5px;color:var(--hint)}
+  .unit-row label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  .unit-row input{accent-color:var(--accent);width:15px;height:15px}
+  #speedArea{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;background:#333940;border-radius:12px;padding:11px 12px}
+  #speedArea:not(.multi) .bcd{display:none}
+  .spdrow{display:flex;align-items:center;gap:8px}
+  .spdrow .slbl{background:#3e4855;border-radius:8px;padding:5px 11px;font-size:12.5px;font-weight:700;white-space:nowrap}
+  .spdrow .tin{width:100px;text-align:center}
+  .spdrow .unit{font-size:12px;color:var(--hint2)}
+  .mods-grid{display:flex;flex-wrap:wrap;gap:8px}
+  .modopt{
+    display:inline-flex;align-items:center;gap:7px;background:#33373c;border-radius:10px;
+    padding:7px 11px;font-size:13px;cursor:pointer;user-select:none;
+  }
+  .modopt:hover{background:#3a4047}
+  .modopt input{accent-color:var(--accent);width:15px;height:15px;cursor:pointer}
+  .modopt small{font-size:11px;color:var(--hint2)}
+  .modopt small.full{color:#ff9c9c;font-weight:600}
+  .ferr{color:#ff9c9c;font-size:13px;min-height:18px;white-space:pre-line}
+
+  .imp-note{font-size:12.5px;color:var(--hint);line-height:1.7;background:#333940;border-radius:10px;padding:10px 13px}
+  #impSummary{font-size:13.5px;font-weight:700}
+  #impSummary.bad{color:#ff9c9c}
+  .errlist{max-height:220px;overflow:auto;display:grid;gap:5px;font-size:12.5px;color:#ffb0b0;background:#33373c;border-radius:10px;padding:10px 13px;line-height:1.55}
+  .errlist:empty{display:none}
+
+  /* ---------------- Toast ---------------- */
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:99;
+    background:#2b2f34;border-left:4px solid var(--accent);border-radius:10px;
+    padding:11px 18px;font-size:13.5px;box-shadow:0 8px 26px rgba(0,0,0,.5);max-width:86vw;
+  }
+  .toast.err{border-left-color:var(--red)}
+  .toast.warn{border-left-color:var(--amber)}
+  .toast.ok{border-left-color:var(--green)}
+
+  @media (max-width:1150px){
+    .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media (max-width:620px){
+    .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media (max-width:760px){
+    .fgrid{grid-template-columns:1fr}
+    #speedArea{grid-template-columns:1fr}
+    .toolbar-right{margin-left:0}
+    .pager-jump{margin-left:0}
+    .filters{width:100%}
+    .search{flex:1;width:auto;min-width:130px}
+    .dsel{max-width:none}
+    #fField{min-width:150px}
+  }
+  /* 版本標示(右下角,不擋操作) */
+  .ver-badge{
+    position:fixed;right:14px;bottom:10px;z-index:60;
+    font-size:11px;color:var(--hint2);opacity:.7;
+    pointer-events:none;user-select:none;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= 頁首 ================= -->
+  <header class="top">
+    <div>
+      <h1>機台管理</h1>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btnTemplate">⬇ 下載範本</button>
+      <button class="btn" id="btnImport">⬆ 匯入 Excel</button>
+      <button class="btn" id="btnExport">⬇ 匯出 Excel</button>
+      <button class="btn primary" id="btnAdd">＋ 新增機台</button>
+    </div>
+  </header>
+
+  <!-- ================= 授權統計 ================= -->
+  <section class="stats" id="statsRow"></section>
+
+  <!-- ================= 工具列 ================= -->
+  <section class="toolbar">
+    <div class="filters">
+      <select class="dsel" id="fField">
+        <option value="all">全部欄位</option>
+        <option value="no">機台編號</option>
+        <option value="brand">廠牌</option>
+        <option value="model">型號</option>
+        <option value="power">動力來源</option>
+        <option value="unit">射出單元</option>
+        <option value="smp">sMolding Plus+sTroubleshooting</option>
+        <option value="stab">StabMolding</option>
+        <option value="ptp">ParameTransfer</option>
+        <option value="da">Data Analysis</option>
+        <option value="wb">Write-Back</option>
+      </select>
+      <input class="search" id="fSearch" type="search" placeholder="輸入關鍵字">
+      <button class="btn small primary" id="btnSearch">搜尋</button>
+      <button class="btn small ghost" id="btnClearF">清除篩選</button>
+    </div>
+    <div class="toolbar-right">
+      <span class="hint">⠿ 拖曳表頭可調整欄位順序</span>
+      <button class="btn small" id="btnCols">▦ 欄位設定</button>
+      <button class="btn small ghost" id="btnReset">重置示範資料</button>
+
+      <div class="colpop" id="colPop" hidden>
+        <div class="cp-head">勾選顯示欄位,拖曳項目調整順序</div>
+        <div id="colList"></div>
+        <div class="cp-foot"><button class="btn small ghost" id="btnColsAll">全部顯示</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 表格 ================= -->
+  <section class="table-wrap">
+    <table>
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </section>
+
+  <!-- ================= 分頁 ================= -->
+  <footer class="pager">
+    <div class="pager-left">
+      每頁
+      <select class="dsel" id="pageSize">
+        <option>10</option><option selected>20</option><option>50</option><option>100</option>
+      </select>
+      筆 ‧ 篩選結果共 <b id="filtCount">0</b> 筆
+    </div>
+    <div class="pager-jump">
+      跳至 <input class="jump-in" id="jumpIn" type="number" min="1"> 頁
+      <button class="btn small" id="jumpGo">前往</button>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center" id="pageBtns"></div>
+  </footer>
+</div>
+
+<!-- ================= 新增/編輯機台 Modal ================= -->
+<div class="mask" id="machineMask" hidden>
+  <div class="modal">
+    <header><h3 id="mTitle">新增機台</h3><button class="x" data-close="machineMask">✕</button></header>
+    <div class="mbody">
+      <div class="fgrid">
+        <label class="fl">機台編號 *<input class="tin" id="fNo" placeholder="例:C2520"></label>
+        <label class="fl">廠牌 *<input class="tin" id="fBrand" placeholder="例:Sumitomo"></label>
+        <label class="fl">型號<input class="tin" id="fModel" placeholder="例:SE130EV"></label>
+        <label class="fl">動力來源 *
+          <select class="tin" id="fPowerSel">
+            <option>全電式</option><option>油電複合</option><option>液壓式</option>
+          </select>
+        </label>
+      </div>
+      <div class="unit-row">
+        <span class="ut">射出單元 *</span>
+        <label><input type="radio" name="unit" value="single" checked>單射</label>
+        <label><input type="radio" name="unit" value="multi">多射</label>
+      </div>
+      <div id="speedArea">
+        <div class="spdrow" data-u="A"><span class="slbl">A 射</span><input class="tin" type="number" min="0" step="any" id="spA" placeholder="射速"><span class="unit">mm/s</span></div>
+        <div class="spdrow bcd" data-u="B"><span class="slbl">B 射</span><input class="tin" type="number" min="0" step="any" id="spB" placeholder="射速"><span class="unit">mm/s</span></div>
+        <div class="spdrow bcd" data-u="C"><span class="slbl">C 射</span><input class="tin" type="number" min="0" step="any" id="spC" placeholder="射速"><span class="unit">mm/s</span></div>
+        <div class="spdrow bcd" data-u="D"><span class="slbl">D 射</span><input class="tin" type="number" min="0" step="any" id="spD" placeholder="射速"><span class="unit">mm/s</span></div>
+      </div>
+      <div class="fl" style="display:block">
+        <div style="margin-bottom:8px">功能模組(勾選啟用,超過授權數將無法啟用)</div>
+        <div class="mods-grid" id="modsGrid"></div>
+      </div>
+      <div class="ferr" id="fErr"></div>
+    </div>
+    <footer>
+      <button class="btn" data-close="machineMask">取消</button>
+      <button class="btn primary" id="mSave">儲存</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ================= 匯入預覽 Modal ================= -->
+<div class="mask" id="importMask" hidden>
+  <div class="modal wide">
+    <header><h3>匯入機台</h3><button class="x" data-close="importMask">✕</button></header>
+    <div class="mbody">
+      <div id="impSummary"></div>
+      <div class="errlist" id="impErrors"></div>
+      <div class="imp-note">
+        匯入格式:機台編號*、廠牌*、型號、動力來源*(全電式/油電複合/液壓式)、射出單元*(單射/多射)、
+        A~D 射射速(mm/s)、五個功能模組欄位(sMolding Plus 含 sTroubleshooting;Y=啟用/N=不啟用,留視同 N)。<br>
+        單射僅填 A 射射速;多射至少填寫 2 個射出單元射速且須由 A 起連續。可先「下載範本」取得標準格式。
+      </div>
+    </div>
+    <footer>
+      <button class="btn" data-close="importMask">取消</button>
+      <button class="btn primary" id="impConfirm">匯入</button>
+    </footer>
+  </div>
+</div>
+
+<!-- ================= 確認 Modal ================= -->
+<div class="mask" id="confirmMask" hidden>
+  <div class="modal" style="width:min(430px,94vw)">
+    <header><h3 id="cfTitle">確認</h3><button class="x" data-close="confirmMask">✕</button></header>
+    <div class="mbody"><div id="cfMsg" style="font-size:14px;line-height:1.7"></div></div>
+    <footer>
+      <button class="btn" data-close="confirmMask">取消</button>
+      <button class="btn primary" id="cfOk">確定</button>
+    </footer>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+<input type="file" id="fileInput" accept=".xlsx,.xls" hidden>
+
+<script>
+"use strict";
+/* ================================================================
+   常數設定
+================================================================ */
+const LS_MACH = 'mm_machines_v1';
+const LS_COLS = 'mm_cols_v1';
+const MACHINE_LIMIT = 9999;                 // 機台可建置上限(示範值)
+const POWERS = ['全電式','油電複合','液壓式'];
+const SPEED_UNITS = ['A','B','C','D'];      // 最多 4 射
+
+// 功能模組與授權數(示範值)
+// sMolding Plus 與 sTroubleshooting 合併銷售,以單一模組管理啟用(lines 為分行顯示用)
+const MODULES = [
+  {key:'smp',  name:'sMolding Plus+sTroubleshooting', lines:['sMolding Plus','+sTroubleshooting'], lic:25},
+  {key:'stab', name:'StabMolding',     lic:30},
+  {key:'ptp',  name:'ParameTransfer',  lic:20},
+  {key:'da',   name:'Data Analysis',   lic:15},
+  {key:'wb',   name:'Write-Back',      lic:20},
+];
+const MOD_MAP = Object.fromEntries(MODULES.map(m=>[m.key,m]));
+
+// 模組名稱的 HTML 顯示(合併模組分行)
+const modHtml = mo => mo.lines ? mo.lines.map(esc).join('<br>') : esc(mo.name);
+
+// 欄位定義(操作欄固定最右,不在此列)
+const COLS = [
+  {key:'no',    label:'機台編號'},
+  {key:'brand', label:'廠牌'},
+  {key:'model', label:'型號'},
+  {key:'power', label:'動力來源'},
+  {key:'unit',  label:'射出單元'},
+  {key:'speed', label:'最大射速'},
+  ...MODULES.map(m=>({key:m.key, label:m.name, labelHtml:modHtml(m), mod:true})),
+];
+const DEFAULT_ORDER = COLS.map(c=>c.key);
+const TPL_SPEED_HEADERS = SPEED_UNITS.map(u=>u+'射射速(mm/s)');
+const TPL_HEADERS = ['機台編號','廠牌','型號','動力來源','射出單元',...TPL_SPEED_HEADERS,...MODULES.map(m=>m.name)];
+
+/* ================================================================
+   狀態
+================================================================ */
+let machines = [];
+const state = {
+  order: DEFAULT_ORDER.slice(),
+  hidden: [],
+  search: {field:'all', kw:''},
+  sort: {key:null, dir:1},
+  page: 1,
+  pageSize: 20,
+  editingId: null,   // 編輯中的機台 id(新增時 null)
+};
+let pendingImport = null;
+let confirmCb = null;
+
+const $ = id => document.getElementById(id);
+
+/* ================================================================
+   工具
+================================================================ */
+function uid(){
+  return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)+Math.random().toString(36).slice(2));
+}
+function esc(s){
+  return String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+let toastTimer = null;
+function toast(msg, type){
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'toast ' + (type||'ok');
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ t.hidden = true; }, 2800);
+}
+function persist(){ localStorage.setItem(LS_MACH, JSON.stringify(machines)); }
+function saveCols(){ localStorage.setItem(LS_COLS, JSON.stringify({order:state.order, hidden:state.hidden})); }
+function modCount(key, excludeId){
+  return machines.reduce((n,m)=> n + (m.id!==excludeId && m.mods[key] ? 1:0), 0);
+}
+
+/* ================================================================
+   示範資料
+================================================================ */
+function genDemo(){
+  const rand=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+  const pick=a=>a[Math.floor(Math.random()*a.length)];
+  const brands=['Sumitomo','TOYO','NISSEI','Mitsubishi','Engel','Haitian','震雄','全立發','Liguang'];
+  const models={
+    'Sumitomo':['SE130EV','SE280EV','SD100M','SDES-140'],
+    'TOYO':['SI-150IV','BD-260V','PSX-90'],
+    'NISSEI':['FNX140','NEX180III','PX70'],
+    'Mitsubishi':['MIS-120III','MES-280'],
+    'Engel':['e-max 170','duo 350','victory 120'],
+    'Haitian':['MA2000','JL1600'],
+    '震雄':['SM280','SM480TS'],
+    '全立發':['CLF-250TX','CLF-400TC'],
+    'Liguang':['LG-160','LG-320'],
+  };
+  const prefixes=['C','D','M','JYP','A','K'];
+  // 模組啟用目標上限(低於授權數,保留操作空間)
+  const targets={smp:21, stab:26, ptp:17, da:12, wb:14};
+  const cnt={}; MODULES.forEach(mo=>{ cnt[mo.key]=0; });
+  const used=new Set();
+  const list=[];
+  for(let i=0;i<56;i++){
+    let no;
+    do{ no = pick(prefixes)+rand(1000,9999); }while(used.has(no));
+    used.add(no);
+    const brand = pick(brands);
+    const multi = Math.random()<0.3;
+    const speeds={A:rand(60,180)};
+    if(multi){
+      const extra = rand(1,3);
+      SPEED_UNITS.slice(1,1+extra).forEach(u=>{ speeds[u]=rand(60,180); });
+    }
+    const mods={};
+    MODULES.forEach(mo=>{
+      if(cnt[mo.key]<targets[mo.key] && Math.random()<0.42){ mods[mo.key]=true; cnt[mo.key]++; }
+      else mods[mo.key]=false;
+    });
+    list.push({id:uid(), no, brand, model:pick(models[brand]), power:pick(POWERS), multi, speeds, mods});
+  }
+  return list;
+}
+
+function loadData(){
+  try{
+    const raw = localStorage.getItem(LS_MACH);
+    if(raw){ machines = JSON.parse(raw); if(!Array.isArray(machines)) throw 0; }
+    else machines = genDemo();
+  }catch(e){ machines = genDemo(); }
+  try{
+    const raw = localStorage.getItem(LS_COLS);
+    if(raw){
+      const c = JSON.parse(raw);
+      if(Array.isArray(c.order) && c.order.every(k=>DEFAULT_ORDER.includes(k)) && c.order.length===DEFAULT_ORDER.length){
+        state.order = c.order.slice();
+      }
+      if(Array.isArray(c.hidden)) state.hidden = c.hidden.filter(k=>DEFAULT_ORDER.includes(k));
+    }
+  }catch(e){}
+  // 舊資料遷移:sMolding Plus 與 sTroubleshooting 合併為單一模組、補齊 Write-Back 等欄位
+  machines.forEach(m=>{
+    m.mods = (m.mods && typeof m.mods==='object') ? m.mods : {};
+    if('stb' in m.mods){
+      if(m.mods.stb) m.mods.smp = true;   // 合併銷售:任一啟用視為持有該組合
+      delete m.mods.stb;
+    }
+    MODULES.forEach(mo=>{
+      if(!(mo.key in m.mods)) m.mods[mo.key] = false;
+    });
+  });
+  persist();
+}
+
+/* ================================================================
+   統計列
+================================================================ */
+function renderStats(){
+  const html = [];
+  // 機台建置
+  const total = machines.length;
+  const p = Math.min(100, total/MACHINE_LIMIT*100);
+  const cls = total>=MACHINE_LIMIT ? 'full' : (p>=80?'warn':'');
+  html.push(`<div class="stat ${cls}">
+    <div class="s-name">機台建置</div>
+    <div class="s-num">${total}<small> / ${MACHINE_LIMIT}</small></div>
+    <div class="s-bar"><i style="width:${p}%"></i></div>
+    <div class="s-sub">${total>=MACHINE_LIMIT?'已達上限':'剩餘 '+(MACHINE_LIMIT-total)+' 台'}</div>
+  </div>`);
+  // 各功能模組
+  MODULES.forEach(mo=>{
+    const used = modCount(mo.key);
+    const pct = Math.min(100, used/mo.lic*100);
+    const c = used>=mo.lic ? 'full' : (pct>=80?'warn':'');
+    html.push(`<div class="stat ${c}" title="${esc(mo.name)}">
+      <div class="s-name">${modHtml(mo)}</div>
+      <div class="s-num">${used}<small> / ${mo.lic}</small></div>
+      <div class="s-bar"><i style="width:${pct}%"></i></div>
+      <div class="s-sub">${used>=mo.lic?'授權已滿':'剩餘 '+(mo.lic-used)} 台可用</div>
+    </div>`);
+  });
+  $('statsRow').innerHTML = html.join('');
+}
+
+/* ================================================================
+   篩選 + 排序 + 分頁
+================================================================ */
+function filteredList(){
+  let list = machines.slice();
+  const kw = state.search.kw.trim().toLowerCase();
+  const f = state.search.field;
+  if(kw){
+    if(f==='all'){
+      // 全部欄位:搜機台編號/廠牌/型號/動力來源
+      list = list.filter(m=>[m.no,m.brand,m.model,m.power].some(v=>v && String(v).toLowerCase().includes(kw)));
+    }else if(['no','brand','model','power'].includes(f)){
+      list = list.filter(m=>m[f] && String(m[f]).toLowerCase().includes(kw));
+    }else if(f==='unit'){
+      if(kw.includes('多')) list = list.filter(m=>m.multi);
+      else if(kw.includes('單')) list = list.filter(m=>!m.multi);
+      else list = list.filter(m=>(m.multi?'多射':'單射').toLowerCase().includes(kw));
+    }else if(MOD_MAP[f]){
+      // 功能模組:輸入「未啟用/關/否/n」過濾未啟用,其餘關鍵字視為已啟用
+      const on = !(/未|關|否|off|^n$|^0$/.test(kw));
+      list = list.filter(m=>m.mods[f]===on);
+    }
+  }
+  // 排序
+  const {key, dir} = state.sort;
+  if(key){
+    const cmp = (a,b)=>{
+      let r = 0;
+      if(['no','brand','model','power'].includes(key)) r = String(a[key]||'').localeCompare(String(b[key]||''), 'zh-Hant');
+      else if(key==='unit') r = (a.multi?1:0)-(b.multi?1:0);
+      else if(key==='speed') r = firstSpeed(a)-firstSpeed(b);
+      else r = (a.mods[key]?1:0)-(b.mods[key]?1:0);
+      return r*dir;
+    };
+    list.sort(cmp);
+  }
+  return list;
+}
+function firstSpeed(m){
+  for(const u of SPEED_UNITS){ if(m.speeds[u]!=null && isFinite(m.speeds[u])) return m.speeds[u]; }
+  return 0;
+}
+function visibleCols(){ return state.order.filter(k=>!state.hidden.includes(k)); }
+
+function renderTable(){
+  const cols = visibleCols();
+  const list = filteredList();
+  const total = list.length;
+  const pages = Math.max(1, Math.ceil(total/state.pageSize));
+  state.page = Math.min(Math.max(1, state.page), pages);
+  const start = (state.page-1)*state.pageSize;
+  const pageList = list.slice(start, start+state.pageSize);
+
+  // 表頭
+  const ind = k => state.sort.key===k ? `<span class="sind">${state.sort.dir>0?'▲':'▼'}</span>` : '';
+  $('thead').innerHTML = '<tr>' + cols.map(k=>{
+    const c = COLS.find(x=>x.key===k);
+    return `<th draggable="true" data-col="${k}"><span class="dh">⠿</span><span class="cl">${c.labelHtml || esc(c.label)}</span>${ind(k)}</th>`;
+  }).join('') + '<th class="op-td">操作</th></tr>';
+
+  // 內容
+  const rows = pageList.map(m=>{
+    const tds = cols.map(k=>tdFor(m,k)).join('');
+    return `<tr data-id="${m.id}">${tds}<td class="op-td">
+      <button class="btn small" data-act="edit" data-id="${m.id}">編輯</button>
+      <button class="btn small danger" data-act="del" data-id="${m.id}">刪除</button>
+    </td></tr>`;
+  });
+  $('tbody').innerHTML = rows.length ? rows.join('')
+    : `<tr><td class="nodata" colspan="${cols.length+1}">查無資料,請調整篩選條件或新增機台</td></tr>`;
+
+  $('filtCount').textContent = total;
+  renderPager(pages);
+}
+
+function tdFor(m,k){
+  if(k==='no')    return `<td class="c-no">${esc(m.no)}</td>`;
+  if(k==='brand') return `<td><span class="tag">${esc(m.brand)}</span></td>`;
+  if(k==='model') return `<td>${m.model?esc(m.model):'<span class="muted">—</span>'}</td>`;
+  if(k==='power') return `<td>${esc(m.power)}</td>`;
+  if(k==='unit')  return `<td><span class="tag ${m.multi?'tag-multi':''}">${m.multi?'多射':'單射'}</span></td>`;
+  if(k==='speed'){
+    const lines = SPEED_UNITS.filter(u=>m.speeds[u]!=null && isFinite(m.speeds[u]))
+      .map(u=>`${u}射:${m.speeds[u]} mm/s`);
+    return `<td><div class="spd">${lines.map(l=>esc(l)).join('<br>')}</div></td>`;
+  }
+  if(MOD_MAP[k]){
+    const on = !!m.mods[k];
+    return `<td class="modcell">
+      <label class="switch"><input type="checkbox" data-act="toggle" data-key="${k}" data-id="${m.id}" ${on?'checked':''}><span class="knob"></span></label><span class="stxt ${on?'on':''}">${on?'已啟用':'未啟用'}</span>
+    </td>`;
+  }
+  return '<td></td>';
+}
+
+/* ================================================================
+   分頁列
+================================================================ */
+function renderPager(pages){
+  const cur = state.page;
+  const btns = [];
+  const mk = (p,label,dis,curFlag)=>`<button class="pgbtn ${curFlag?'cur':''}" data-p="${p}" ${dis?'disabled':''}>${label}</button>`;
+  btns.push(mk(cur-1,'‹',cur<=1));
+  let s = Math.max(1, cur-2), e = Math.min(pages, cur+2);
+  if(s>3){ btns.push(mk(1,'1')); btns.push('<span class="pell">…</span>'); }
+  for(let i=s;i<=e;i++) btns.push(mk(i,i,false,i===cur));
+  if(e<pages-2){ btns.push('<span class="pell">…</span>'); btns.push(mk(pages,pages)); }
+  btns.push(mk(cur+1,'›',cur>=pages));
+  $('pageBtns').innerHTML = btns.join('');
+  $('jumpIn').max = pages;
+  $('jumpIn').placeholder = pages;
+}
+
+/* ================================================================
+   全部重繪
+================================================================ */
+function renderAll(){
+  renderStats();
+  renderTable();
+}
+
+/* ================================================================
+   表頭拖曳排序欄位
+================================================================ */
+let dragKey = null;
+const thead = $('thead');
+
+thead.addEventListener('dragstart', e=>{
+  const th = e.target.closest('th[data-col]');
+  if(!th) return;
+  dragKey = th.dataset.col;
+  th.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  try{ e.dataTransfer.setData('text/plain', dragKey); }catch(err){}
+});
+thead.addEventListener('dragend', ()=>{
+  dragKey = null;
+  thead.querySelectorAll('th').forEach(th=>th.classList.remove('dragging','ins-left','ins-right'));
+});
+thead.addEventListener('dragover', e=>{
+  const th = e.target.closest('th[data-col]');
+  if(!th || !dragKey || th.dataset.col===dragKey) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  const rect = th.getBoundingClientRect();
+  const left = e.clientX < rect.left + rect.width/2;
+  thead.querySelectorAll('th').forEach(x=>x.classList.remove('ins-left','ins-right'));
+  th.classList.add(left?'ins-left':'ins-right');
+});
+thead.addEventListener('dragleave', e=>{
+  const th = e.target.closest('th[data-col]');
+  if(th) th.classList.remove('ins-left','ins-right');
+});
+thead.addEventListener('drop', e=>{
+  const th = e.target.closest('th[data-col]');
+  if(!th || !dragKey || th.dataset.col===dragKey) return;
+  e.preventDefault();
+  const target = th.dataset.col;
+  const rect = th.getBoundingClientRect();
+  const before = e.clientX < rect.left + rect.width/2;
+  const others = state.order.filter(k=>k!==dragKey);
+  let idx = others.indexOf(target);
+  if(!before) idx += 1;
+  others.splice(idx, 0, dragKey);
+  state.order = others;
+  saveCols(); renderTable(); buildColPop();
+});
+// 點表頭排序
+thead.addEventListener('click', e=>{
+  const th = e.target.closest('th[data-col]');
+  if(!th) return;
+  const k = th.dataset.col;
+  if(state.sort.key===k){
+    if(state.sort.dir>0) state.sort.dir = -1;
+    else state.sort = {key:null, dir:1};
+  }else{
+    state.sort = {key:k, dir:1};
+  }
+  renderTable();
+});
+
+/* ================================================================
+   欄位設定彈窗
+================================================================ */
+let popDragKey = null;
+function buildColPop(){
+  $('colList').innerHTML = state.order.map(k=>{
+    const c = COLS.find(x=>x.key===k);
+    const vis = !state.hidden.includes(k);
+    return `<div class="colrow" draggable="true" data-col="${k}">
+      <span class="dh">⠿</span>
+      <input type="checkbox" data-colcheck="${k}" ${vis?'checked':''}>
+      <span class="cl">${esc(c.label)}</span>
+    </div>`;
+  }).join('');
+}
+$('btnCols').addEventListener('click', ()=>{
+  buildColPop();
+  $('colPop').hidden = !$('colPop').hidden;
+});
+document.addEventListener('click', e=>{
+  const pop = $('colPop');
+  if(pop.hidden) return;
+  if(pop.contains(e.target) || $('btnCols').contains(e.target)) return;
+  pop.hidden = true;
+});
+$('btnColsAll').addEventListener('click', ()=>{
+  state.hidden = [];
+  saveCols(); buildColPop(); renderTable();
+});
+$('colList').addEventListener('change', e=>{
+  const cb = e.target.closest('input[data-colcheck]');
+  if(!cb) return;
+  const k = cb.dataset.colcheck;
+  if(!cb.checked){
+    if(visibleCols().length<=1){
+      cb.checked = true;
+      toast('至少需保留一個顯示欄位','warn');
+      return;
+    }
+    state.hidden.push(k);
+  }else{
+    state.hidden = state.hidden.filter(x=>x!==k);
+  }
+  saveCols(); renderTable();
+});
+// 彈窗內拖曳排序
+$('colList').addEventListener('dragstart', e=>{
+  const row = e.target.closest('.colrow');
+  if(!row) return;
+  popDragKey = row.dataset.col;
+  row.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+});
+$('colList').addEventListener('dragend', ()=>{
+  popDragKey = null;
+  $('colList').querySelectorAll('.colrow').forEach(r=>r.classList.remove('dragging','ins-top','ins-bot'));
+});
+$('colList').addEventListener('dragover', e=>{
+  const row = e.target.closest('.colrow');
+  if(!row || !popDragKey || row.dataset.col===popDragKey) return;
+  e.preventDefault();
+  const rect = row.getBoundingClientRect();
+  const top = e.clientY < rect.top + rect.height/2;
+  $('colList').querySelectorAll('.colrow').forEach(r=>r.classList.remove('ins-top','ins-bot'));
+  row.classList.add(top?'ins-top':'ins-bot');
+});
+$('colList').addEventListener('drop', e=>{
+  const row = e.target.closest('.colrow');
+  if(!row || !popDragKey || row.dataset.col===popDragKey) return;
+  e.preventDefault();
+  const target = row.dataset.col;
+  const rect = row.getBoundingClientRect();
+  const before = e.clientY < rect.top + rect.height/2;
+  const others = state.order.filter(k=>k!==popDragKey);
+  let idx = others.indexOf(target);
+  if(!before) idx += 1;
+  others.splice(idx, 0, popDragKey);
+  state.order = others;
+  saveCols(); buildColPop(); renderTable();
+});
+
+/* ================================================================
+   表格互動(開關 / 編輯 / 刪除)
+================================================================ */
+$('tbody').addEventListener('change', e=>{
+  const t = e.target.closest('input[data-act="toggle"]');
+  if(!t) return;
+  const id = t.dataset.id, key = t.dataset.key;
+  const m = machines.find(x=>x.id===id);
+  if(!m) return;
+  if(t.checked && !m.mods[key]){
+    const used = modCount(key, id);
+    const lic = MOD_MAP[key].lic;
+    if(used+1 > lic){
+      t.checked = false;
+      toast(`${MOD_MAP[key].name} 授權已滿(${used}/${lic}),無法啟用`, 'err');
+      return;
+    }
+  }
+  m.mods[key] = t.checked;
+  persist(); renderStats();
+  const st = t.closest('td').querySelector('.stxt');
+  st.textContent = t.checked ? '已啟用':'未啟用';
+  st.classList.toggle('on', t.checked);
+});
+$('tbody').addEventListener('click', e=>{
+  const b = e.target.closest('button[data-act]');
+  if(!b) return;
+  const m = machines.find(x=>x.id===b.dataset.id);
+  if(!m) return;
+  if(b.dataset.act==='edit') openMachineModal(m);
+  else if(b.dataset.act==='del'){
+    askConfirm('刪除機台', `確定要刪除機台「${esc(m.no)}」嗎?刪除後該機台佔用的功能模組授權將一併釋放。`, ()=>{
+      machines = machines.filter(x=>x.id!==m.id);
+      persist(); renderAll();
+      toast(`已刪除機台「${m.no}」`);
+    });
+  }
+});
+
+/* ================================================================
+   新增 / 編輯機台 Modal
+================================================================ */
+function buildModOptions(){
+  $('modsGrid').innerHTML = MODULES.map(mo=>`
+    <label class="modopt">
+      <input type="checkbox" data-mod="${mo.key}" id="mod_${mo.key}">
+      <span>${modHtml(mo)}</span> <small id="hint_${mo.key}"></small>
+    </label>`).join('');
+  MODULES.forEach(mo=>{
+    $('mod_'+mo.key).addEventListener('change', e=>{
+      if(e.target.checked){
+        const used = modCount(mo.key, state.editingId);
+        if(used+1 > mo.lic){
+          e.target.checked = false;
+          toast(`${mo.name} 授權已滿(${used}/${mo.lic}),無法啟用`, 'err');
+        }
+      }
+      updateModHints();
+    });
+  });
+}
+function updateModHints(){
+  MODULES.forEach(mo=>{
+    const used = modCount(mo.key, state.editingId);
+    const full = used>=mo.lic;
+    const el = $('hint_'+mo.key);
+    el.textContent = `${used}/${mo.lic}${full?' 已滿':''}`;
+    el.classList.toggle('full', full);
+  });
+}
+function openMachineModal(m){
+  state.editingId = m ? m.id : null;
+  $('mTitle').textContent = m ? '編輯機台' : '新增機台';
+  $('fErr').textContent = '';
+  $('fNo').value = m ? m.no : '';
+  $('fBrand').value = m ? m.brand : '';
+  $('fModel').value = m ? (m.model||'') : '';
+  $('fPowerSel').value = m ? m.power : POWERS[0];
+  const unit = m && m.multi ? 'multi' : 'single';
+  document.querySelector(`input[name=unit][value=${unit}]`).checked = true;
+  SPEED_UNITS.forEach(u=>{ $('sp'+u).value = m && m.speeds[u]!=null ? m.speeds[u] : ''; });
+  $('speedArea').classList.toggle('multi', unit==='multi');
+  MODULES.forEach(mo=>{ $('mod_'+mo.key).checked = !!(m && m.mods[mo.key]); });
+  updateModHints();
+  $('machineMask').hidden = false;
+  setTimeout(()=>{ $('fNo').focus(); }, 50);
+}
+function closeMachineModal(){ $('machineMask').hidden = true; }
+$('btnAdd').addEventListener('click', ()=>openMachineModal(null));
+
+document.querySelectorAll('input[name=unit]').forEach(r=>{
+  r.addEventListener('change', ()=>{
+    $('speedArea').classList.toggle('multi', document.querySelector('input[name=unit]:checked').value==='multi');
+  });
+});
+
+// 讀取表單數值
+function readForm(){
+  const errs = [];
+  const no = $('fNo').value.trim();
+  const brand = $('fBrand').value.trim();
+  const model = $('fModel').value.trim();
+  const power = $('fPowerSel').value;
+  const multi = document.querySelector('input[name=unit]:checked').value==='multi';
+  const speeds = {};
+  SPEED_UNITS.forEach(u=>{
+    const raw = $('sp'+u).value.trim();
+    speeds[u] = raw==='' ? null : parseFloat(raw);
+  });
+  const se = speedErr(multi, speeds);
+  if(se) errs.push(se);
+  if(!no) errs.push('請填寫機台編號');
+  else if(machines.some(m=>m.id!==state.editingId && m.no===no)) errs.push(`機台編號「${no}」已存在`);
+  if(!brand) errs.push('請填寫廠牌');
+  // 模組授權安全檢查(操作過程已即時阻擋,此為雙重保障)
+  const mods = {};
+  MODULES.forEach(mo=>{
+    const on = $('mod_'+mo.key).checked;
+    mods[mo.key] = on;
+    if(on && !($stateWasOn(mo.key))){
+      const used = modCount(mo.key, state.editingId);
+      if(used+1 > mo.lic) errs.push(`${mo.name} 授權將超過上限(${used}/${mo.lic})`);
+    }
+  });
+  return {errs, val:{no, brand, model, power, multi, speeds, mods}};
+}
+// 檢查該模組在「編輯前」是否已啟用(已啟用者不重複計入)
+function $stateWasOn(key){
+  if(!state.editingId) return false;
+  const m = machines.find(x=>x.id===state.editingId);
+  return !!(m && m.mods[key]);
+}
+$('mSave').addEventListener('click', ()=>{
+  const {errs, val} = readForm();
+  if(errs.length){ $('fErr').textContent = '⚠ ' + errs.join('\n⚠ '); return; }
+  if(state.editingId){
+    const m = machines.find(x=>x.id===state.editingId);
+    Object.assign(m, val);
+    toast(`已儲存機台「${val.no}」的變更`);
+  }else{
+    if(machines.length >= MACHINE_LIMIT){
+      $('fErr').textContent = `⚠ 機台數已達可建置上限(${MACHINE_LIMIT})`;
+      return;
+    }
+    machines.push({id:uid(), ...val});
+    toast(`已新增機台「${val.no}」`);
+  }
+  persist(); closeMachineModal(); renderAll();
+});
+
+/* ================================================================
+   射速驗證(表單與匯入共用)
+================================================================ */
+function speedErr(multi, s){
+  const units = SPEED_UNITS;
+  const bad = units.find(u=>s[u]!=null && !(s[u]>0));
+  if(bad) return `${bad} 射射速須為大於 0 的數字`;
+  if(s.A==null) return '請填寫 A 射射速';
+  const filled = units.filter(u=>s[u]!=null);
+  if(!multi){
+    if(filled.length>1) return '單射機僅需填寫 A 射射速';
+    return null;
+  }
+  if(filled.length<2) return '多射至少需填寫 2 個射出單元射速';
+  for(let i=1;i<units.length;i++){
+    if(s[units[i]]!=null && s[units[i-1]]==null) return '多射射速須由 A 射開始連續填寫';
+  }
+  return null;
+}
+
+/* ================================================================
+   Excel:範本 / 匯入 / 匯出
+================================================================ */
+function ensureXLSX(){
+  if(typeof XLSX === 'undefined'){
+    toast('Excel 元件載入失敗,請確認網路連線後重新整理','err');
+    return false;
+  }
+  return true;
+}
+function downloadTemplate(){
+  if(!ensureXLSX()) return;
+  const aoa = [TPL_HEADERS,
+    ['IMM-001','Sumitomo','SE130EV','全電式','單射',120,'','','','Y','N','Y','N','Y'],
+    ['IMM-002','TOYO','SI-150IV','油電複合','多射',100,130,90,'','Y','Y','N','Y','N'],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = TPL_HEADERS.map(h=>({wch:Math.max(10, h.length*1.6)}));
+  const note = [
+    ['欄位','說明'],
+    ['機台編號','必填,不可與現有機台重複'],
+    ['廠牌','必填'],
+    ['型號','選填'],
+    ['動力來源','必填:全電式 / 油電複合 / 液壓式'],
+    ['射出單元','必填:單射 / 多射'],
+    ['A~D 射射速(mm/s)','須為大於 0 的數字;單射僅填 A 射;多射至少填 2 個且由 A 起連續'],
+    ['sMolding Plus+sTroubleshooting 等 5 欄','Y = 啟用,N 或留空 = 不啟用;啟用數不得超過授權數'],
+    ['模組說明','sMolding Plus 與 sTroubleshooting 合併銷售,以單一欄位管理啟用(舊檔分欄格式仍可匯入)'],
+    ['授權數(示範值)', MODULES.map(m=>`${m.name} ${m.lic}`).join('、')],
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(note);
+  ws2['!cols'] = [{wch:22},{wch:80}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '機台');
+  XLSX.utils.book_append_sheet(wb, ws2, '格式說明');
+  XLSX.writeFile(wb, '機台匯入範本.xlsx');
+  toast('已下載範本「機台匯入範本.xlsx」');
+}
+
+function parseMod(s){
+  s = String(s??'').trim().toLowerCase();
+  if(s==='') return false;
+  if(['y','yes','1','true','是','啟用','v'].includes(s)) return true;
+  if(['n','no','0','false','否','未啟用','x'].includes(s)) return false;
+  return null;
+}
+
+$('btnTemplate').addEventListener('click', downloadTemplate);
+$('btnImport').addEventListener('click', ()=>{ $('fileInput').click(); });
+$('fileInput').addEventListener('change', e=>{
+  const f = e.target.files[0];
+  e.target.value = '';
+  if(!f) return;
+  if(!ensureXLSX()) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    try{
+      const wb = XLSX.read(new Uint8Array(ev.target.result), {type:'array'});
+      parseImport(wb);
+    }catch(err){
+      console.error(err);
+      toast('檔案解析失敗,請確認為 Excel 格式','err');
+    }
+  };
+  reader.readAsArrayBuffer(f);
+});
+
+function parseImport(wb){
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:''});
+  if(!rows.length){ toast('檔案內容空白','err'); return; }
+  const hIdx = rows.findIndex(r=>r.some(c=>String(c).trim()==='機台編號'));
+  if(hIdx<0){ toast('找不到表頭列(須含「機台編號」欄位),請使用下載的範本格式','err'); return; }
+  const idx = {};
+  TPL_HEADERS.forEach(h=>{
+    const ci = rows[hIdx].findIndex(c=>String(c).trim()===h);
+    if(ci>=0) idx[h] = ci;
+  });
+  const cell = (row,h)=> idx[h]!=null ? String(row[idx[h]]??'').trim() : '';
+
+  // 各模組對應的欄位索引(相容舊格式:sMolding Plus 與 sTroubleshooting 分欄,任一 Y 視為啟用)
+  const modCols = {};
+  MODULES.forEach(mo=>{
+    modCols[mo.key] = [];
+    const ci = rows[hIdx].findIndex(c=>String(c).trim()===mo.name);
+    if(ci>=0) modCols[mo.key].push(ci);
+  });
+  ['sMolding Plus','sTroubleshooting'].forEach(legacy=>{
+    const ci = rows[hIdx].findIndex(c=>String(c).trim()===legacy);
+    if(ci>=0 && !modCols.smp.includes(ci)) modCols.smp.push(ci);
+  });
+
+  const errors = [];
+  const valid = [];
+  const seen = new Set(machines.map(m=>m.no));
+  const cnt = {};
+  MODULES.forEach(mo=>{ cnt[mo.key] = modCount(mo.key); });
+
+  for(let r=hIdx+1; r<rows.length; r++){
+    const row = rows[r];
+    if(row.every(c=>String(c).trim()==='')) continue;
+    const errs = [];
+    const no = cell(row,'機台編號');
+    const brand = cell(row,'廠牌');
+    const model = cell(row,'型號');
+    const power = cell(row,'動力來源');
+    const unit = cell(row,'射出單元');
+
+    if(!no) errs.push('機台編號空白');
+    else if(seen.has(no)) errs.push(`機台編號「${no}」重複`);
+    if(!brand) errs.push('廠牌空白');
+    if(!power) errs.push('動力來源空白');
+    else if(!POWERS.includes(power)) errs.push(`動力來源「${power}」無效(須為 ${POWERS.join('/')})`);
+    if(!unit) errs.push('射出單元空白');
+    else if(!['單射','多射'].includes(unit)) errs.push(`射出單元「${unit}」無效(須為 單射/多射)`);
+    const multi = unit==='多射';
+
+    const speeds = {A:null,B:null,C:null,D:null};
+    SPEED_UNITS.forEach(u=>{
+      const raw = cell(row, u+'射射速(mm/s)');
+      if(raw==='') return;
+      const v = parseFloat(raw);
+      speeds[u] = Number.isFinite(v) ? v : NaN;
+    });
+    const se = speedErr(multi, speeds);
+    if(se) errs.push(se);
+
+    const mods = {};
+    MODULES.forEach(mo=>{
+      const vals = modCols[mo.key].map(i=>String(row[i]??'').trim()).filter(v=>v!=='');
+      let on = false, bad = null;
+      for(const v of vals){
+        const p = parseMod(v);
+        if(p==null){ bad = v; break; }
+        if(p) on = true;
+      }
+      if(bad!=null) errs.push(`${mo.name} 欄位值「${bad}」無效(須為 Y/N)`);
+      mods[mo.key] = on && bad==null;
+    });
+
+    if(errs.length){ errors.push(`第 ${r+1} 列:${errs.join(';')}`); continue; }
+
+    // 授權檢查(逐列累計)
+    let over = null; const inc = [];
+    MODULES.forEach(mo=>{
+      if(mods[mo.key]){
+        if(cnt[mo.key]+1 > mo.lic) over = `${mo.name} 授權將超過上限(${mo.lic})`;
+        else inc.push(mo.key);
+      }
+    });
+    if(over){ errors.push(`第 ${r+1} 列:${over}`); continue; }
+    if(machines.length + valid.length >= MACHINE_LIMIT){ errors.push(`第 ${r+1} 列:超過機台可建置上限(${MACHINE_LIMIT})`); continue; }
+
+    inc.forEach(k=>{ cnt[k]++; });
+    seen.add(no);
+    valid.push({id:uid(), no, brand, model, power, multi, speeds, mods});
+  }
+
+  pendingImport = valid;
+  const sum = $('impSummary');
+  sum.textContent = `可匯入 ${valid.length} 筆,錯誤 ${errors.length} 筆` + (errors.length?'(錯誤列將被略過)':'');
+  sum.classList.toggle('bad', errors.length>0);
+  $('impErrors').innerHTML = errors.map(x=>`<div>• ${esc(x)}</div>`).join('');
+  $('impConfirm').disabled = valid.length===0;
+  $('impConfirm').textContent = valid.length ? `匯入 ${valid.length} 筆` : '無可匯入資料';
+  $('importMask').hidden = false;
+}
+$('impConfirm').addEventListener('click', ()=>{
+  if(!pendingImport || !pendingImport.length) return;
+  machines.push(...pendingImport);
+  const n = pendingImport.length;
+  pendingImport = null;
+  persist(); renderAll();
+  $('importMask').hidden = true;
+  toast(`已成功匯入 ${n} 筆機台資料`);
+});
+
+$('btnExport').addEventListener('click', ()=>{
+  if(!ensureXLSX()) return;
+  if(!machines.length){ toast('目前沒有機台資料可匯出','warn'); return; }
+  const cols = visibleCols();
+  const headers = [];
+  const getters = [];
+  cols.forEach(k=>{
+    const c = COLS.find(x=>x.key===k);
+    if(k==='speed'){
+      SPEED_UNITS.forEach((u,i)=>{
+        headers.push(TPL_SPEED_HEADERS[i]);
+        getters.push(m=> m.speeds[u]!=null ? m.speeds[u] : '');
+      });
+    }else if(c.mod){
+      headers.push(c.label);
+      getters.push(m=> m.mods[k] ? 'Y':'N');
+    }else{
+      headers.push(c.label);
+      getters.push(m=> m[k] ?? '');
+    }
+  });
+  const aoa = [headers, ...machines.map(m=>getters.map(g=>g(m)))];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = headers.map(h=>({wch:Math.max(10, String(h).length*1.5)}));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, '機台');
+  const d = new Date();
+  const ymd = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+  XLSX.writeFile(wb, `機台資料_${ymd}.xlsx`);
+  toast(`已匯出 ${machines.length} 筆機台資料`);
+});
+
+/* ================================================================
+   確認 Modal / Toast / 其他事件
+================================================================ */
+function askConfirm(title, msg, cb){
+  $('cfTitle').textContent = title;
+  $('cfMsg').textContent = msg;
+  confirmCb = cb;
+  $('confirmMask').hidden = false;
+}
+$('cfOk').addEventListener('click', ()=>{
+  $('confirmMask').hidden = true;
+  if(confirmCb){ const cb = confirmCb; confirmCb = null; cb(); }
+});
+document.querySelectorAll('[data-close]').forEach(b=>{
+  b.addEventListener('click', ()=>{ $(b.dataset.close).hidden = true; });
+});
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){
+    ['machineMask','importMask','confirmMask'].forEach(id=>{ $(id).hidden = true; });
+    $('colPop').hidden = true;
+  }
+});
+
+$('btnReset').addEventListener('click', ()=>{
+  askConfirm('重置示範資料', '將清除目前所有機台資料與欄位設定,恢復為預載示範資料,確定嗎?', ()=>{
+    localStorage.removeItem(LS_MACH);
+    localStorage.removeItem(LS_COLS);
+    machines = genDemo();
+    state.order = DEFAULT_ORDER.slice();
+    state.hidden = [];
+    state.page = 1;
+    state.sort = {key:null, dir:1};
+    $('fSearch').value = '';
+    $('fField').value = 'all';
+    state.search = {field:'all', kw:''};
+    updateSearchPlaceholder();
+    persist(); saveCols(); renderAll();
+    toast('已重置為示範資料(56 台)');
+  });
+});
+
+// 篩選:欄位下拉 + 關鍵字,按「搜尋」或在輸入框按 Enter 才過濾
+const FIELD_PLACEHOLDERS = {
+  all:'輸入關鍵字(機台編號/廠牌/型號/動力來源)',
+  no:'輸入機台編號關鍵字',
+  brand:'輸入廠牌關鍵字',
+  model:'輸入型號關鍵字',
+  power:'輸入 全電式 / 油電複合 / 液壓式',
+  unit:'輸入 單射 或 多射',
+};
+function updateSearchPlaceholder(){
+  const f = $('fField').value;
+  $('fSearch').placeholder = MOD_MAP[f] ? '輸入 已啟用 或 未啟用' : (FIELD_PLACEHOLDERS[f] || '輸入關鍵字');
+}
+function doSearch(){
+  state.search = {field: $('fField').value, kw: $('fSearch').value};
+  state.page = 1;
+  renderTable();
+}
+$('fField').addEventListener('change', updateSearchPlaceholder);
+$('btnSearch').addEventListener('click', doSearch);
+$('fSearch').addEventListener('keydown', e=>{ if(e.key==='Enter') doSearch(); });
+$('btnClearF').addEventListener('click', ()=>{
+  $('fField').value = 'all';
+  $('fSearch').value = '';
+  state.search = {field:'all', kw:''};
+  state.page = 1;
+  updateSearchPlaceholder();
+  renderTable();
+});
+
+$('pageSize').addEventListener('change', e=>{
+  state.pageSize = parseInt(e.target.value, 10);
+  state.page = 1; renderTable();
+});
+$('pageBtns').addEventListener('click', e=>{
+  const b = e.target.closest('.pgbtn');
+  if(!b || b.disabled) return;
+  state.page = parseInt(b.dataset.p, 10);
+  renderTable();
+});
+function jump(){
+  const pages = Math.max(1, Math.ceil(filteredList().length/state.pageSize));
+  let p = parseInt($('jumpIn').value, 10);
+  if(!isFinite(p)){ toast('請輸入頁數','warn'); return; }
+  state.page = Math.min(Math.max(1, p), pages);
+  renderTable();
+}
+$('jumpGo').addEventListener('click', jump);
+$('jumpIn').addEventListener('keydown', e=>{ if(e.key==='Enter') jump(); });
+
+/* ================================================================
+   初始化
+================================================================ */
+buildModOptions();
+loadData();
+renderAll();
+</script>
+<!-- 版本標示:每次更新請遞增版本號與日期 -->
+<div class="ver-badge">v1.0 · 2026-12-15</div>
+</body>
+</html>
